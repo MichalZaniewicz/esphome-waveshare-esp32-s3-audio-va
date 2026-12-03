@@ -38,6 +38,12 @@ substitutions:
   # board plays back at 16 kHz mono, so a small 16 kHz mono file is plenty.
   # boot_sound_file: https://example.com/my-chime.mp3
 
+  # Optional: play spoken replies on another speaker in the room. Then pick
+  # "External player" or "Both" in the device's "TTS output" select in HA, and
+  # allow the device to perform Home Assistant actions (ESPHome integration ->
+  # this device -> Configure).
+  # external_media_player_id: media_player.living_room
+
   # Mic gain, LED brightness, wake-word sensitivity and the alarm are all
   # exposed as entities in Home Assistant - no need to reflash to change them.
 

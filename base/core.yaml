@@ -112,6 +112,41 @@ substitutions:
   # config; the media player decodes MP3/FLAC/WAV.
   boot_sound_file: https://github.com/MichalZaniewicz/esphome-waveshare-esp32-s3-audio-va/raw/main/base/sounds/startup.mp3
 
+  # ---------------------------------------------------------------------------
+  # REPLIES ON ANOTHER SPEAKER. Any Home Assistant media player that can play a
+  # URL (Sonos, Google/Nest, Chromecast, a Music Assistant player, ...). The
+  # "TTS output" select in HA then picks where spoken replies come out:
+  #   "This device"     - the board's own speaker (the default)
+  #   "External player" - only ${external_media_player_id}
+  #   "Both"            - both
+  # The default `media_player.none` exists in no Home Assistant: it means "no
+  # external speaker", and the last two options then do nothing. Timer alarms,
+  # sounds and HA announcements always play on the board.
+  #
+  # HA has to allow this device to perform Home Assistant actions (Settings ->
+  # Devices & services -> ESPHome -> this device -> Configure), or the call to
+  # the external speaker is refused.
+  #
+  # The board still downloads and plays every reply, because `voice_assistant:`
+  # needs its media player (without it HA hides the wake word picker). In
+  # "External player" the amplifier is switched off for the reply instead, so
+  # the room only hears the external speaker.
+  # ---------------------------------------------------------------------------
+  external_media_player_id: media_player.none
+  tts_output_default: "This device"
+  # Sent with the URL. Some players (e.g. an Echo through some integrations)
+  # refuse announce mode; set 'false' for those.
+  external_tts_announce: 'true'
+  # The external speaker starts a second or so after the board and the board
+  # cannot hear it, so the ring keeps showing "replying" until that speaker's
+  # state leaves `playing`. When its state is not reported, the hold is an
+  # estimate from the reply text: lead + base + chars x ms_per_char, capped.
+  tts_wait_start_ms: '4000'
+  tts_hold_lead_ms: '1200'
+  tts_hold_base_ms: '700'
+  tts_hold_ms_per_char: '70'
+  tts_hold_max_ms: '60000'
+
 esphome:
   name: ${name}
   friendly_name: ${friendly_name}
@@ -239,6 +274,23 @@ debug:
   update_interval: 15s
 
 interval:
+  # Safety net for the "External player" amp cut: if on_end never got to switch
+  # the amplifier back on (a handler that died mid-reply), do it once no
+  # session or hold is running, so the board cannot stay mute.
+  - interval: 30s
+    then:
+      - if:
+          condition:
+            and:
+              - lambda: return id(tts_amp_cut);
+              - not:
+                  voice_assistant.is_running:
+              - not:
+                  script.is_running: hold_for_external_reply
+          then:
+            - lambda: id(tts_amp_cut) = false;
+            - switch.turn_on: amp_enable
+
   - interval: 15s
     then:
       - lambda: |-
@@ -485,12 +537,15 @@ media_player:
     on_state:
       # Amp follows playback: turn it on the instant audio starts. It stays on
       # afterwards (the speaker then holds the line at clean silence), so there
-      # is no per-sound clicking - only the boot window is silent.
+      # is no per-sound clicking - only the boot window is silent. Not while an
+      # "External player" reply has it cut (tts_amp_cut, see on_tts_start).
       - if:
           condition:
-            or:
-              - media_player.is_announcing:
-              - lambda: 'return id(external_media_player)->state == media_player::MediaPlayerState::MEDIA_PLAYER_STATE_PLAYING;'
+            and:
+              - lambda: 'return !id(tts_amp_cut);'
+              - or:
+                  - media_player.is_announcing:
+                  - lambda: 'return id(external_media_player)->state == media_player::MediaPlayerState::MEDIA_PLAYER_STATE_PLAYING;'
           then:
             - switch.turn_on: amp_enable
       - if:
@@ -574,6 +629,7 @@ micro_wake_word:
                     condition:
                       lambda: 'return wake_word == "Stop";'
                     then:
+                      - script.execute: stop_external_reply
                       - if:
                           condition:
                             voice_assistant.is_running:
@@ -582,6 +638,9 @@ micro_wake_word:
                       - media_player.stop:
                           announcement: true
                     else:
+                      # A reply still playing on the external speaker stops
+                      # before anything new starts (no-op otherwise).
+                      - script.execute: stop_external_reply
                       # A plain announcement (no Assist session) -> the wake word
                       # just stops it.
                       - if:
@@ -713,6 +772,22 @@ voice_assistant:
           - lambda: id(voice_assistant_phase) = ${voice_assist_replying_phase_id};
           - script.execute: control_leds
   on_tts_start:
+    # `x` is the reply text: its length feeds the external-speaker hold.
+    - lambda: |-
+        id(tts_chars) = x.length();
+        id(tts_started_ms) = millis();
+        id(tts_reply_active) = true;
+    # External player only: cut the amplifier BEFORE the local copy starts, so
+    # the room never hears it. The local playback itself carries on (see the
+    # external_media_player_id note at the top). on_end switches it back on.
+    - if:
+        condition:
+          lambda: |-
+            return id(tts_output).current_option() == "External player"
+                && strcmp("${external_media_player_id}", "media_player.none") != 0;
+        then:
+          - lambda: id(tts_amp_cut) = true;
+          - switch.turn_off: amp_enable
     - if:
         condition:
           lambda: 'return id(voice_assistant_phase) != ${voice_assist_replying_phase_id};'
@@ -720,6 +795,21 @@ voice_assistant:
           - lambda: id(voice_assistant_phase) = ${voice_assist_replying_phase_id};
           - script.execute: control_leds
   on_tts_end:
+    # `x` is the TTS URL. ESPHome has already handed it to the board's own
+    # media player; this only adds the external speaker.
+    - if:
+        condition:
+          lambda: |-
+            return id(tts_output).current_option() != "This device"
+                && strcmp("${external_media_player_id}", "media_player.none") != 0;
+        then:
+          - homeassistant.action:
+              action: media_player.play_media
+              data:
+                entity_id: ${external_media_player_id}
+                media_content_id: !lambda 'return x;'
+                media_content_type: music
+                announce: "${external_tts_announce}"
     - script.execute:
         id: send_tts_uri_event
         tts_uri: !lambda 'return x;'
@@ -731,6 +821,19 @@ voice_assistant:
     - wait_until:
         not:
           voice_assistant.is_running:
+    # The board's own (possibly muted) copy is done. Hold the replying ring
+    # while the external speaker is still talking.
+    - script.execute: hold_for_external_reply
+    - script.wait: hold_for_external_reply
+    # Amplifier back on if the reply cut it. (Not on every session end: before
+    # the first sound after boot the amp stays off on purpose, see amp_enable.)
+    - if:
+        condition:
+          lambda: return id(tts_amp_cut);
+        then:
+          - lambda: id(tts_amp_cut) = false;
+          - switch.turn_on: amp_enable
+    - lambda: id(tts_reply_active) = false;
     - mixer_speaker.apply_ducking:
         id: media_mixing_input
         decibel_reduction: 0
@@ -740,8 +843,15 @@ voice_assistant:
           lambda: return id(voice_assistant_phase) == ${voice_assist_error_phase_id};
         then:
           - delay: 1s            # let the error colour linger a beat
-    - lambda: id(voice_assistant_phase) = ${voice_assist_idle_phase_id};
-    - script.execute: control_leds
+    # The hold above can outlast the pipeline by seconds, long enough for a new
+    # wake word to start the next session. Never paint idle over that one.
+    - if:
+        condition:
+          not:
+            voice_assistant.is_running:
+        then:
+          - lambda: id(voice_assistant_phase) = ${voice_assist_idle_phase_id};
+          - script.execute: control_leds
   on_timer_finished:
     - switch.turn_on: timer_ringing
     - lambda: |
@@ -1009,6 +1119,29 @@ globals:
   - id: is_timer_active
     type: bool
     restore_value: no
+  # Reply routing to an external speaker (see external_media_player_id).
+  # tts_reply_active: a TTS reply started and its on_end has not finished.
+  # tts_amp_cut: the amplifier is off for an "External player" reply.
+  - id: tts_reply_active
+    type: bool
+    restore_value: no
+    initial_value: 'false'
+  - id: tts_amp_cut
+    type: bool
+    restore_value: no
+    initial_value: 'false'
+  - id: tts_chars
+    type: uint32_t
+    restore_value: no
+    initial_value: '0'
+  - id: tts_started_ms
+    type: uint32_t
+    restore_value: no
+    initial_value: '0'
+  - id: hold_deadline
+    type: uint32_t
+    restore_value: no
+    initial_value: '0'
 
 script:
   # Push `mic_gain_db` into the two mic channels only. ES7210::set_mic_gain
@@ -1062,6 +1195,78 @@ script:
             switch.is_off: timer_ringing
           then:
             - micro_wake_word.disable_model: stop
+
+  # Holds the replying ring while the EXTERNAL speaker is still talking; on_end
+  # waits for it. If HA reports that speaker's state, follow it: wait for
+  # `playing`, then for it to stop. The estimate from the reply length is the
+  # deadline either way, counted from the reply's start, so a speaker that
+  # never says `playing` (or never stops saying it) cannot hold the ring for
+  # long.
+  - id: hold_for_external_reply
+    mode: single
+    then:
+      - if:
+          condition:
+            lambda: |-
+              return id(tts_reply_active)
+                  && id(tts_output).current_option() != "This device"
+                  && strcmp("${external_media_player_id}", "media_player.none") != 0;
+          then:
+            - lambda: |-
+                uint32_t ms = ${tts_hold_lead_ms} + ${tts_hold_base_ms}
+                            + (uint32_t) id(tts_chars) * ${tts_hold_ms_per_char};
+                if (ms > ${tts_hold_max_ms}) ms = ${tts_hold_max_ms};
+                id(hold_deadline) = id(tts_started_ms) + ms;
+            - if:
+                condition:
+                  lambda: |-
+                    const std::string &st = id(external_player_state).state;
+                    return !st.empty() && st != "unknown" && st != "unavailable";
+                then:
+                  - wait_until:
+                      condition:
+                        lambda: |-
+                          return id(external_player_state).state == "playing"
+                              || (int32_t) (millis() - id(hold_deadline)) >= 0;
+                      timeout: ${tts_wait_start_ms}ms
+                  - if:
+                      condition:
+                        lambda: return id(external_player_state).state == "playing";
+                      then:
+                        - wait_until:
+                            condition:
+                              lambda: |-
+                                return id(external_player_state).state != "playing"
+                                    || (int32_t) (millis() - id(hold_deadline)) >= 0;
+                            timeout: ${tts_hold_max_ms}ms
+                      else:
+                        - wait_until:
+                            condition:
+                              lambda: return (int32_t) (millis() - id(hold_deadline)) >= 0;
+                            timeout: ${tts_hold_max_ms}ms
+                else:
+                  - wait_until:
+                      condition:
+                        lambda: return (int32_t) (millis() - id(hold_deadline)) >= 0;
+                      timeout: ${tts_hold_max_ms}ms
+
+  # "Stop" or a new wake word while a reply plays on the external speaker: stop
+  # that speaker too (the board's own stop never reaches it) and end the hold
+  # above. Does nothing when no reply is routed out.
+  - id: stop_external_reply
+    then:
+      - if:
+          condition:
+            lambda: |-
+              return id(tts_reply_active)
+                  && id(tts_output).current_option() != "This device"
+                  && strcmp("${external_media_player_id}", "media_player.none") != 0;
+          then:
+            - lambda: id(hold_deadline) = millis();
+            - homeassistant.action:
+                action: media_player.media_stop
+                data:
+                  entity_id: ${external_media_player_id}
 
   # The "Stop" model (internal) is left out: it keeps its own manifest cutoff,
   # since a preset offset would make it fire on the reply audio itself.
@@ -1400,6 +1605,21 @@ script:
           }
 
 select:
+  # Where spoken replies come out (see external_media_player_id). Timer alarms,
+  # sounds and HA announcements ignore it and always play on the board.
+  - platform: template
+    id: tts_output
+    name: TTS output
+    icon: "mdi:speaker-message"
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    options:
+      - This device
+      - External player
+      - Both
+    initial_option: ${tts_output_default}
+
   # AEC bring-up: publish one raw TDM slot instead of the cleaned mic, to map
   # which slot is which and to hear the effect of the canceller (the mic slot
   # raw vs "Off"). Not restored: every boot starts on the cleaned output.
@@ -1635,6 +1855,13 @@ switch:
     internal: true
     restore_mode: ALWAYS_OFF
     on_turn_on:
+      # The alarm always rings on the board, even mid "External player" reply.
+      - if:
+          condition:
+            lambda: return id(tts_amp_cut);
+          then:
+            - lambda: id(tts_amp_cut) = false;
+            - switch.turn_on: amp_enable
       - mixer_speaker.apply_ducking:
           id: media_mixing_input
           decibel_reduction: 20
@@ -1816,6 +2043,13 @@ sensor:
     lambda: return id(aec_meters).get_reference_peak();
 
 text_sensor:
+  # What the external speaker is doing, so the replying ring ends when it stops
+  # (hold_for_external_reply). Stays empty with media_player.none.
+  - platform: homeassistant
+    id: external_player_state
+    entity_id: ${external_media_player_id}
+    internal: true
+
   - platform: template
     id: next_timer_name
     name: "Next timer name"

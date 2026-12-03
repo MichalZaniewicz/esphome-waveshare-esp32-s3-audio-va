@@ -176,6 +176,9 @@ What lives in `waveshare-va.yaml`:
 | `volume_min` / `volume_max` | `0.5` / `0.8` | Media player clamps. The top is limited because the onboard amp distorts near it; the bottom keeps the lowest slider positions audible. |
 | `hidden_ssid` | `false` | `true` enables `fast_connect` for a hidden SSID. |
 | `boot_sound_file` | repo `startup.mp3` | The connect-to-HA chime. Any URL or local MP3/FLAC/WAV. |
+| `external_media_player_id` | `media_player.none` | A Home Assistant media player that spoken replies can go to instead of (or as well as) the board, chosen live with the **TTS output** select: `This device`, `External player` or `Both`. Any player that can play a URL works (Sonos, Google/Nest, Chromecast, Music Assistant). Needs "Allow the device to perform Home Assistant actions" in the ESPHome integration options. Timer alarms and sounds stay on the board. |
+| `tts_output_default` | `This device` | Boot default of the **TTS output** select. |
+| `external_tts_announce` | `true` | Sends the reply to the external player in announce mode (music pauses and resumes). Set `false` for players that refuse announce mode. |
 | `timer_ring_pause_ms` | `2000` | Silence between repeats of the timer alarm, so the wake word can stop it. |
 | `aec_mic_slot` / `aec_ref_slot` | `0` / `1` | TDM slots of the mic and the speaker loopback used for echo cancellation. |
 | `aec_ref_gain` | `30db` | ES7210 gain on the loopback channel. The board's loopback is weak, so it needs boosting for the canceller to model the echo. Lower it if "AEC reference peak" approaches 32767 at full volume. |

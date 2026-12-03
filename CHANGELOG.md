@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased] (beta)
+
+### Added
+- **Replies on an external speaker.** New `external_media_player_id` substitution and a "TTS output" select (`This device` / `External player` / `Both`). In `External player` the board's amplifier is off for the reply; "Stop" and a new wake word stop the external speaker too. Needs "Allow the device to perform Home Assistant actions" in HA (#19).
+
 ## [1.3.0] - 2026-11-21
 
 ### Before you update
