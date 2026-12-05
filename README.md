@@ -179,6 +179,7 @@ What lives in `waveshare-va.yaml`:
 | `external_media_player_id` | `media_player.none` | A Home Assistant media player that spoken replies can go to instead of (or as well as) the board, chosen live with the **TTS output** select: `This device`, `External player` or `Both`. Any player that can play a URL works (Sonos, Google/Nest, Chromecast, Music Assistant). Needs "Allow the device to perform Home Assistant actions" in the ESPHome integration options. Timer alarms and sounds stay on the board. |
 | `tts_output_default` | `This device` | Boot default of the **TTS output** select. |
 | `external_tts_announce` | `true` | Sends the reply to the external player in announce mode (music pauses and resumes). Set `false` for players that refuse announce mode. |
+| `external_tts_text_entity` | `none` | For an Amazon Echo: sends the reply **text** instead of the audio URL, and the Echo says it in its own Alexa voice. Use the Echo's `notify.<echo>_speak` entity (Alexa Devices integration, built into HA) or its `media_player.<echo>` (Alexa Media Player from HACS). Routed by the same **TTS output** select. |
 | `timer_ring_pause_ms` | `2000` | Silence between repeats of the timer alarm, so the wake word can stop it. |
 | `aec_mic_slot` / `aec_ref_slot` | `0` / `1` | TDM slots of the mic and the speaker loopback used for echo cancellation. |
 | `aec_ref_gain` | `30db` | ES7210 gain on the loopback channel. The board's loopback is weak, so it needs boosting for the canceller to model the echo. Lower it if "AEC reference peak" approaches 32767 at full volume. |

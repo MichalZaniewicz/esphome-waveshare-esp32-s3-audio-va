@@ -43,6 +43,10 @@ substitutions:
   # allow the device to perform Home Assistant actions (ESPHome integration ->
   # this device -> Configure).
   # external_media_player_id: media_player.living_room
+  # For an Amazon Echo, send the reply text instead and let the Echo say it in
+  # its own voice: its "Speak" notify entity (Alexa Devices integration) or its
+  # media player (Alexa Media Player from HACS).
+  # external_tts_text_entity: notify.kitchen_echo_speak
 
   # Mic gain, LED brightness, wake-word sensitivity and the alarm are all
   # exposed as entities in Home Assistant - no need to reflash to change them.

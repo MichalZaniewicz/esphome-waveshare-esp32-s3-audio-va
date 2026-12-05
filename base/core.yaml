@@ -137,12 +137,26 @@ substitutions:
   # Sent with the URL. Some players (e.g. an Echo through some integrations)
   # refuse announce mode; set 'false' for those.
   external_tts_announce: 'true'
+  #
+  # AMAZON ECHO: an Echo usually cannot play the reply's audio URL. Instead it
+  # can get the reply TEXT and say it in its own Alexa voice. Set this to the
+  # Echo's entity, and "External player" / "Both" then send the text there
+  # instead of the URL:
+  #   notify.kitchen_echo_speak  - "Alexa Devices" integration (built into HA):
+  #                                the Echo's "Speak" notify entity
+  #   media_player.kitchen_echo  - "Alexa Media Player" (HACS): the Echo itself
+  # `none` = off (play the URL on external_media_player_id as above). With the
+  # Echo's media player also set as external_media_player_id, "Stop" and a new
+  # wake word are sent to it too (an Echo may not stop speaking on that).
+  external_tts_text_entity: none
   # The external speaker starts a second or so after the board and the board
   # cannot hear it, so the ring keeps showing "replying" until that speaker's
   # state leaves `playing`. When its state is not reported, the hold is an
   # estimate from the reply text: lead + base + chars x ms_per_char, capped.
+  # The text route waits for the Alexa cloud first, hence its longer lead.
   tts_wait_start_ms: '4000'
   tts_hold_lead_ms: '1200'
+  tts_hold_text_lead_ms: '2500'
   tts_hold_base_ms: '700'
   tts_hold_ms_per_char: '70'
   tts_hold_max_ms: '60000'
@@ -784,10 +798,34 @@ voice_assistant:
         condition:
           lambda: |-
             return id(tts_output).current_option() == "External player"
-                && strcmp("${external_media_player_id}", "media_player.none") != 0;
+                && id(external_reply_on);
         then:
           - lambda: id(tts_amp_cut) = true;
           - switch.turn_off: amp_enable
+    # Text route (external_tts_text_entity): the Echo gets the words now, the
+    # URL that follows in on_tts_end is not sent to it.
+    - if:
+        condition:
+          lambda: |-
+            return id(tts_output).current_option() != "This device"
+                && strncmp("${external_tts_text_entity}", "notify.", 7) == 0;
+        then:
+          - homeassistant.action:
+              action: notify.send_message
+              data:
+                entity_id: ${external_tts_text_entity}
+                message: !lambda 'return x;'
+    - if:
+        condition:
+          lambda: |-
+            return id(tts_output).current_option() != "This device"
+                && strncmp("${external_tts_text_entity}", "media_player.", 13) == 0;
+        then:
+          - homeassistant.action:
+              action: notify.alexa_media
+              data:
+                target: ${external_tts_text_entity}
+                message: !lambda 'return x;'
     - if:
         condition:
           lambda: 'return id(voice_assistant_phase) != ${voice_assist_replying_phase_id};'
@@ -801,7 +839,8 @@ voice_assistant:
         condition:
           lambda: |-
             return id(tts_output).current_option() != "This device"
-                && strcmp("${external_media_player_id}", "media_player.none") != 0;
+                && strcmp("${external_media_player_id}", "media_player.none") != 0
+                && strcmp("${external_tts_text_entity}", "none") == 0;
         then:
           - homeassistant.action:
               action: media_player.play_media
@@ -1122,6 +1161,13 @@ globals:
   # Reply routing to an external speaker (see external_media_player_id).
   # tts_reply_active: a TTS reply started and its on_end has not finished.
   # tts_amp_cut: the amplifier is off for an "External player" reply.
+  # external_reply_on: an external speaker or a text entity is configured.
+  - id: external_reply_on
+    type: bool
+    restore_value: no
+    initial_value: |-
+      (strcmp("${external_media_player_id}", "media_player.none") != 0
+          || strcmp("${external_tts_text_entity}", "none") != 0)
   - id: tts_reply_active
     type: bool
     restore_value: no
@@ -1210,10 +1256,12 @@ script:
             lambda: |-
               return id(tts_reply_active)
                   && id(tts_output).current_option() != "This device"
-                  && strcmp("${external_media_player_id}", "media_player.none") != 0;
+                  && id(external_reply_on);
           then:
             - lambda: |-
-                uint32_t ms = ${tts_hold_lead_ms} + ${tts_hold_base_ms}
+                const bool text_route = strcmp("${external_tts_text_entity}", "none") != 0;
+                uint32_t ms = (text_route ? ${tts_hold_text_lead_ms} : ${tts_hold_lead_ms})
+                            + ${tts_hold_base_ms}
                             + (uint32_t) id(tts_chars) * ${tts_hold_ms_per_char};
                 if (ms > ${tts_hold_max_ms}) ms = ${tts_hold_max_ms};
                 id(hold_deadline) = id(tts_started_ms) + ms;
@@ -1260,13 +1308,17 @@ script:
             lambda: |-
               return id(tts_reply_active)
                   && id(tts_output).current_option() != "This device"
-                  && strcmp("${external_media_player_id}", "media_player.none") != 0;
+                  && id(external_reply_on);
           then:
             - lambda: id(hold_deadline) = millis();
-            - homeassistant.action:
-                action: media_player.media_stop
-                data:
-                  entity_id: ${external_media_player_id}
+            - if:
+                condition:
+                  lambda: 'return strcmp("${external_media_player_id}", "media_player.none") != 0;'
+                then:
+                  - homeassistant.action:
+                      action: media_player.media_stop
+                      data:
+                        entity_id: ${external_media_player_id}
 
   # The "Stop" model (internal) is left out: it keeps its own manifest cutoff,
   # since a preset offset would make it fire on the reply audio itself.

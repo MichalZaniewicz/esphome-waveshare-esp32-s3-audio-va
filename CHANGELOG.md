@@ -4,6 +4,7 @@
 
 ### Added
 - **Replies on an external speaker.** New `external_media_player_id` substitution and a "TTS output" select (`This device` / `External player` / `Both`). In `External player` the board's amplifier is off for the reply; "Stop" and a new wake word stop the external speaker too. Needs "Allow the device to perform Home Assistant actions" in HA (#19).
+- **Echo replies in Alexa's own voice.** New `external_tts_text_entity` substitution: instead of the audio URL, which an Echo usually cannot play, the reply text goes to the Echo's "Speak" notify entity (Alexa Devices) or to Alexa Media Player (`notify.alexa_media`), chosen by the entity prefix (#19).
 
 ## [1.3.0] - 2026-11-21
 
