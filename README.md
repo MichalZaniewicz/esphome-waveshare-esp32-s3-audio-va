@@ -241,7 +241,7 @@ is enabled.
 Turning the **Amp off when idle** switch on makes the amplifier follow playback
 instead: off while the board is idle and while a wake word and a command are
 being processed, on the moment a reply, an announcement or music starts, and off
-again about half a second after playback ends. The trade is a faint click at the
+again about a second after playback ends. The trade is a faint click at the
 start and end of each sound, which is why the switch is off by default.
 
 ### Night mode
