@@ -235,6 +235,19 @@ do nothing (the ring level comes from **LED Ring Brightness**). Status colours
 stay fixed so they keep their meaning: red for an error or no Home Assistant
 connection, green for a volume change, a rainbow while booting.
 
+### Speaker hiss while idle
+
+The amplifier is held off until the first sound after boot, then left on, so
+that no sound starts or ends with a click. On most boards the driven line then
+sits at clean silence. On some it hisses audibly for as long as the amplifier
+is enabled.
+
+Turning the **Amp off when idle** switch on makes the amplifier follow playback
+instead: off while the board is idle and while a wake word and a command are
+being processed, on the moment a reply, an announcement or music starts, and off
+again about half a second after playback ends. The trade is a faint click at the
+start and end of each sound, which is why the switch is off by default.
+
 ### Night mode
 
 The **Night mode** switch dims the ring to **Night LED Ring Brightness** and
