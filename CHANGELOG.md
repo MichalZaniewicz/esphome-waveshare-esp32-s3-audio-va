@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- **"Amp off when idle" switch.** Some boards hiss audibly while the amplifier sits enabled on an idle line. With this switch on, the amplifier follows playback instead of staying on after the first sound: off while idle and while the wake word and a command are being processed, on the moment a reply, announcement or music starts, off again about half a second after playback ends. Off by default, because powering the amplifier per sound adds a faint click at the start and end of each one, and most boards sit at clean silence with it on (#21).
+
 ## [1.3.0] - 2026-11-21
 
 ### Before you update

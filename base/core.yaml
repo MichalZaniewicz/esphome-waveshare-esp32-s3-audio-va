@@ -239,6 +239,24 @@ debug:
   update_interval: 15s
 
 interval:
+  # Opt-in (the "Amp off when idle" switch): drop the amplifier whenever nothing
+  # is playing, so a board that hisses at idle goes quiet between sounds. The
+  # media_player on_state turns the amp back on the instant playback starts, so
+  # the only cost is a faint click at the start and end of each sound - which is
+  # why it is off by default (most boards sit at clean silence with the amp on).
+  # See issue #21.
+  - interval: 500ms
+    then:
+      - if:
+          condition:
+            and:
+              - switch.is_on: amp_idle_off
+              - switch.is_on: amp_enable
+              - switch.is_off: timer_ringing
+              - media_player.is_idle:
+          then:
+            - switch.turn_off: amp_enable
+
   - interval: 15s
     then:
       - lambda: |-
@@ -1558,8 +1576,21 @@ switch:
     # OFF at boot so the amp doesn't amplify the undriven DAC line as a hiss
     # before the speaker's first playback. The media_player on_state turns it on
     # the moment audio starts and leaves it on (the speaker then holds the line
-    # at silence, which is clean).
+    # at silence, which is clean). The "Amp off when idle" switch below makes it
+    # power down between sounds instead, for boards that hiss while idle.
     restore_mode: ALWAYS_OFF
+
+  - platform: template
+    id: amp_idle_off
+    name: "Amp off when idle"
+    icon: "mdi:speaker-off"
+    entity_category: config
+    optimistic: true
+    # Off by default: the amp normally stays on after the first sound so there
+    # is no per-sound click. Turn this on if your board hisses while idle
+    # (issue #21) - the amp then follows playback and powers down about half a
+    # second after each sound, at the cost of a faint click per sound.
+    restore_mode: RESTORE_DEFAULT_OFF
 
   - platform: template
     id: mic_mute_switch
