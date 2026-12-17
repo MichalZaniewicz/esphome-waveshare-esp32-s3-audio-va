@@ -6,6 +6,9 @@
 - **Replies on an external speaker.** New `external_media_player_id` substitution and a "TTS output" select (`This device` / `External player` / `Both`). In `External player` the board's amplifier is off for the reply; "Stop" and a new wake word stop the external speaker too. Needs "Allow the device to perform Home Assistant actions" in HA (#19).
 - **Echo replies in Alexa's own voice.** New `external_tts_text_entity` substitution: instead of the audio URL, which an Echo usually cannot play, the reply text goes to the Echo's "Speak" notify entity (Alexa Devices) or to Alexa Media Player (`notify.alexa_media`), chosen by the entity prefix. Not yet tested on a real Echo, feedback welcome (#19).
 
+### Fixed
+- **Builds on ESPHome 2026.12.0.** That release moves to ESP-IDF 6.1, where the echo cancellation component stopped compiling (`driver/i2s_tdm.h: No such file or directory`). ESPHome 2026.11 still works.
+
 ### Released on main
 - **"Amp off when idle" switch.** Some boards hiss audibly while the amplifier sits enabled on an idle line. With this switch on, the amplifier follows playback instead of staying on after the first sound: off while idle and while the wake word and a command are being processed, on the moment a reply, announcement or music starts, off again about a second after playback ends. Off by default, because powering the amplifier per sound adds a faint click at the start and end of each one, and most boards sit at clean silence with it on (#21).
 
