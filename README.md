@@ -70,7 +70,7 @@ https://github.com/user-attachments/assets/3236cd4f-7184-4eee-a16a-0db6fe1603a3
 
 ## Quick start
 
-> Requires **ESPHome 2026.11.0+**.
+> Requires **ESPHome 2026.12.1+**.
 
 1. Copy `secrets.example.yaml` to `secrets.yaml` and fill in your Wi-Fi. The
    native API is unencrypted by default; enable encryption in `base/core.yaml`
@@ -99,7 +99,7 @@ latest version. To update, just run `esphome run waveshare-va.yaml` (or
 changes, all listed under "Before you update" in the
 [CHANGELOG](https://github.com/MichalZaniewicz/esphome-waveshare-esp32-s3-audio-va/blob/main/CHANGELOG.md):
 
-1. Update ESPHome to **2026.11.0 or newer**, then clean and rebuild.
+1. Update ESPHome to **2026.12.1 or newer**, then clean and rebuild.
 2. Remove a `microphone:` block with `!extend i2s_mics` from `waveshare-va.yaml`
    if you added one. To use the other mic, set `aec_mic_slot: '2'` instead.
 3. Change `volume_min: '0.4'` to `'0.5'` (or delete the line), or the bottom of
@@ -215,6 +215,18 @@ If several satellites share one Home Assistant instance and can hear the same
 voice, give each a different wake word. Home Assistant ignores a wake word it
 already heard within the last two seconds, on any device, so two satellites on
 the same word cancel each other out (the second one beeps and does nothing).
+
+### Wake word verification
+
+With Home Assistant's Voice Support (a Labs feature), Home Assistant listens to
+the wake word again and drops false triggers before Assist starts. The firmware
+supports this out of the box and needs Home Assistant 2026.12 or newer. It
+covers `okay_nabu`, `hey_jarvis` and `hey_mycroft`, and only when every active
+wake word is one of them, so it does nothing with `alexa`.
+
+While verification is active the wake beep is skipped, because it would play
+before Home Assistant has decided; the ring lights up right away instead.
+Without Voice Support nothing changes.
 
 ### Saying "Stop"
 

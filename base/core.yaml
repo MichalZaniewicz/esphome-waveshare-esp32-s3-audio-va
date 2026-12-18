@@ -164,7 +164,9 @@ substitutions:
 esphome:
   name: ${name}
   friendly_name: ${friendly_name}
-  min_version: 2026.11.0    # es7210 tdm (echo cancellation)
+  # 2026.12.0 added voice_assistant wake_word_audio; 2026.12.1 fixes its Wi-Fi
+  # regression (boards not rejoining some routers).
+  min_version: 2026.12.1
   on_boot:
     # Publish a "no timer" placeholder and paint the ring as early as we can, so
     # the device shows life while Wi-Fi/API are still coming up.
@@ -711,10 +713,21 @@ micro_wake_word:
                                         not:
                                           voice_assistant.is_running:
                                       timeout: 2s
-                            # Beep, then start Assist.
+                            # Home Assistant verifies the wake word: light the
+                            # ring now, the verdict takes a moment.
+                            - if:
+                                condition:
+                                  lambda: return id(va).is_wake_word_audio_active();
+                                then:
+                                  - lambda: id(voice_assistant_phase) = ${voice_assist_waiting_for_command_phase_id};
+                                  - script.execute: control_leds
+                            # Beep, then start Assist. No beep while Home
+                            # Assistant verifies: it would sound on rejected
+                            # wake words too.
                             - if:
                                 condition:
                                   and:
+                                    - lambda: return !id(va).is_wake_word_audio_active();
                                     - switch.is_on: wake_sound
                                     - switch.is_off: night_mode   # the ring is enough at night
                                 then:
@@ -731,6 +744,11 @@ voice_assistant:
   microphone: i2s_mics
   media_player: external_media_player
   micro_wake_word: mww
+  # Sends the audio from just before the detection, so Home Assistant can check
+  # the wake word (Voice Support). Used only when Home Assistant asks for it.
+  wake_word_audio:
+    buffer_duration: 1500ms
+    timeout: 2s
   use_wake_word: false
   noise_suppression_level: 0
   auto_gain: 0 dbfs
@@ -793,6 +811,17 @@ voice_assistant:
               id: play_sound
               priority: true
               sound_file: !lambda return id(error_cloud_expired);
+    # No verdict from Home Assistant in time: show the error briefly.
+    - if:
+        condition:
+          - lambda: return code == "wake-word-verification-timeout";
+        then:
+          - delay: 1s
+          - lambda: id(voice_assistant_phase) = ${voice_assist_idle_phase_id};
+          - script.execute: control_leds
+  on_wake_word_rejected:
+    - lambda: id(voice_assistant_phase) = ${voice_assist_idle_phase_id};
+    - script.execute: control_leds
   on_start:
     - mixer_speaker.apply_ducking:
         id: media_mixing_input
