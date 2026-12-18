@@ -21,7 +21,7 @@ which silently removes any <img> placed inside it. -->
 
 ![Trailer: the voice assistant, the LED ring animations and the Home Assistant controls](docs/trailer.webp)
 
-> **Status: stable (v1.3.0).** Wake word, STT/TTS, echo cancellation, clean
+> **Status: stable (v1.4.0).** Wake word, STT/TTS, echo cancellation, clean
 > playback and the LED ring are confirmed on-device. Full docs are in the
 > [Wiki](https://github.com/MichalZaniewicz/esphome-waveshare-esp32-s3-audio-va/wiki);
 > the release history is in [CHANGELOG.md](CHANGELOG.md).
@@ -52,6 +52,10 @@ You  ──▶  Waveshare ESP32-S3  ──▶  Home Assistant Assist
   from a picker) and the animation for the listening / thinking / replying
   phases are pickable from HA: solid plus 14 animations - pulses, breathe,
   wipe, scan, spinner, comet, twinkle, fireworks, fire, rainbows.
+- **Replies on another speaker**: spoken replies can go to any Home Assistant
+  media player, or to an Amazon Echo, instead of or as well as the board.
+- **Wake word verification**: with Home Assistant's Voice Support, false wake
+  words are dropped before Assist starts (see [below](#wake-word-verification)).
 - **Timers**: set by voice, with an on-ring countdown and a "Next timer" sensor
   in HA. A ringing timer or alarm is silenced by saying "Stop" or the wake
   word, or by pressing Play/Pause. (A daily-alarm engine is present but its entities are
@@ -104,6 +108,8 @@ changes, all listed under "Before you update" in the
    if you added one. To use the other mic, set `aec_mic_slot: '2'` instead.
 3. Change `volume_min: '0.4'` to `'0.5'` (or delete the line), or the bottom of
    the volume slider is inaudible.
+
+**Upgrading from v1.3.0 to v1.4.0** only needs ESPHome **2026.12.1 or newer**.
 
 ## Documentation
 

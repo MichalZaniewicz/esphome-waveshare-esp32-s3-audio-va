@@ -1,6 +1,9 @@
 # Changelog
 
-## [Unreleased] (beta)
+## [1.4.0] - 2026-12-18
+
+Home Assistant can double-check the wake word, and replies can come out of
+another speaker in the room.
 
 ### Before you update
 - **ESPHome 2026.12.1 or newer is required**, for the wake word verification below. Skip 2026.12.0: it has a Wi-Fi bug that keeps boards from rejoining some routers.
@@ -9,12 +12,10 @@
 - **Home Assistant can verify the wake word.** With Voice Support (Labs) turned on, the board now sends the audio from just before the wake word, so false triggers are dropped before Assist starts. Works with Okay Nabu, Hey Jarvis and Hey Mycroft, not with Alexa. The wake beep is skipped while verification is active, and the ring lights up right away instead. Without Voice Support nothing changes. Thanks to MarcDBehr for the report and for testing the option on a board (#22).
 - **Replies on an external speaker.** New `external_media_player_id` substitution and a "TTS output" select (`This device` / `External player` / `Both`). In `External player` the board's amplifier is off for the reply; "Stop" and a new wake word stop the external speaker too. Needs "Allow the device to perform Home Assistant actions" in HA (#19).
 - **Echo replies in Alexa's own voice.** New `external_tts_text_entity` substitution: instead of the audio URL, which an Echo usually cannot play, the reply text goes to the Echo's "Speak" notify entity (Alexa Devices) or to Alexa Media Player (`notify.alexa_media`), chosen by the entity prefix. Not yet tested on a real Echo, feedback welcome (#19).
-
-### Released on main
 - **"Amp off when idle" switch.** Some boards hiss audibly while the amplifier sits enabled on an idle line. With this switch on, the amplifier follows playback instead of staying on after the first sound: off while idle and while the wake word and a command are being processed, on the moment a reply, announcement or music starts, off again about a second after playback ends. Off by default, because powering the amplifier per sound adds a faint click at the start and end of each one, and most boards sit at clean silence with it on (#21).
 
 ### Fixed
-- **Builds on ESPHome 2026.12.0.** That release moves to ESP-IDF 6.1, where the echo cancellation component stopped compiling (`driver/i2s_tdm.h: No such file or directory`).
+- **Builds on ESPHome 2026.12.** That release line moves to ESP-IDF 6.1, where the echo cancellation component stopped compiling (`driver/i2s_tdm.h: No such file or directory`).
 
 ## [1.3.0] - 2026-11-21
 
