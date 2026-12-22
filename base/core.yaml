@@ -1056,6 +1056,21 @@ light:
           width: 7
       # Custom effects. current_color is the phase colour set by control_leds,
       # so these still read as the current assistant state.
+      # The stock "Wipe" above draws random colours. This one fills and clears
+      # the ring in the phase colour; control_leds swaps it in for "Wipe" when
+      # the phase has its own colour, so it is not in the effect selects.
+      - addressable_lambda:
+          name: "Wipe Colour"
+          update_interval: 100ms
+          lambda: |-
+            static int step = 0;
+            if (initial_run) step = 0;
+            const int n = it.size();
+            for (int i = 0; i < n; i++) {
+              const bool lit = step < n ? i <= step : i > step - n;
+              it[i] = lit ? current_color : Color(0, 0, 0);
+            }
+            step = (step + 1) % (2 * n);
       - addressable_lambda:
           name: "Comet"
           update_interval: 70ms
@@ -1105,7 +1120,7 @@ light:
             }
 
   # "Ring colour": a colour picker in HA for the assistant's accent colour
-  # (listening, thinking, replying, timer countdown, alarm). It drives no
+  # (timer countdown, alarm, and every phase without its own colour below). It drives no
   # hardware: control_leds reads its colour and paints status_ring with it.
   # Only the hue matters; its on/off and brightness are ignored (LED Ring
   # Brightness sets the level). Status colours stay fixed: red = error / no HA,
@@ -1134,7 +1149,64 @@ light:
           then:
             - script.execute: control_leds
 
-# Placeholder outputs for the "Ring colour" picker above (it needs three).
+  # Optional colour per assistant phase. Off (the default) = the phase follows
+  # "Ring colour"; picking a colour in HA turns the entity on, and from then on
+  # the phase uses its own. As above, only the hue matters, not the brightness.
+  - platform: rgb
+    id: listening_colour
+    name: "Listening colour"
+    icon: mdi:palette
+    entity_category: config
+    red: ring_colour_out_r
+    green: ring_colour_out_g
+    blue: ring_colour_out_b
+    gamma_correct: 1.0
+    default_transition_length: 0s
+    restore_mode: RESTORE_DEFAULT_OFF
+    initial_state:
+      red: 100%
+      green: 0%
+      blue: 100%
+    on_state: &repaint_on_colour
+      - if:
+          condition:
+            lambda: 'return !id(init_in_progress);'
+          then:
+            - script.execute: control_leds
+  - platform: rgb
+    id: thinking_colour
+    name: "Thinking colour"
+    icon: mdi:palette
+    entity_category: config
+    red: ring_colour_out_r
+    green: ring_colour_out_g
+    blue: ring_colour_out_b
+    gamma_correct: 1.0
+    default_transition_length: 0s
+    restore_mode: RESTORE_DEFAULT_OFF
+    initial_state:
+      red: 100%
+      green: 0%
+      blue: 100%
+    on_state: *repaint_on_colour
+  - platform: rgb
+    id: replying_colour
+    name: "Replying colour"
+    icon: mdi:palette
+    entity_category: config
+    red: ring_colour_out_r
+    green: ring_colour_out_g
+    blue: ring_colour_out_b
+    gamma_correct: 1.0
+    default_transition_length: 0s
+    restore_mode: RESTORE_DEFAULT_OFF
+    initial_state:
+      red: 100%
+      green: 0%
+      blue: 100%
+    on_state: *repaint_on_colour
+
+# Placeholder outputs shared by the colour pickers above (each needs three).
 output:
   - platform: template
     id: ring_colour_out_r
@@ -1495,17 +1567,23 @@ script:
           auto set = [&](const std::string &effect, float r, float g, float b) {
             id(led_set_effect).execute(effect, r, g, b);
           };
-          // The assistant's accent colour from the "Ring colour" picker,
-          // normalised so its strongest channel is 1 (the picker's own
-          // brightness is ignored). Falls back to violet if it reads black.
-          const auto &rc = id(ring_colour).remote_values;
-          float ar = rc.get_red(), ag = rc.get_green(), ab = rc.get_blue();
-          const float amax = std::max(ar, std::max(ag, ab));
-          if (amax <= 0.0f) { ar = 1.0f; ag = 0.0f; ab = 1.0f; }
-          else              { ar /= amax; ag /= amax; ab /= amax; }
-          // k keeps the old per-phase levels: 0.8 listening, 0.6 the rest.
-          auto accent = [&](const std::string &effect, float k) {
-            set(effect, ar * k, ag * k, ab * k);
+          // Paints with a colour picker's colour, normalised so its strongest
+          // channel is 1 (the picker's own brightness is ignored). Falls back
+          // to violet if it reads black. k is the level: 0.8 listening, 0.6 the rest.
+          auto paint = [&](light::LightState *picker, const std::string &effect, float k) {
+            const auto &c = picker->remote_values;
+            float r = c.get_red(), g = c.get_green(), b = c.get_blue();
+            const float peak = std::max(r, std::max(g, b));
+            if (peak <= 0.0f) { r = 1.0f; g = 0.0f; b = 1.0f; }
+            else              { r /= peak; g /= peak; b /= peak; }
+            set(effect, r * k, g * k, b * k);
+          };
+          // A phase uses its own picker while that is on, else "Ring colour".
+          auto phase_paint = [&](light::LightState *own, const std::string &effect, float k) {
+            if (own->remote_values.is_on())
+              paint(own, effect == "Wipe" ? "Wipe Colour" : effect, k);
+            else
+              paint(id(ring_colour), effect, k);
           };
 
           if (improv_ble) {                          // BLE provisioning
@@ -1522,7 +1600,7 @@ script:
             return;
           }
           if (ringing) {                             // timer/alarm ringing
-            accent("Pulse Fast", 0.6);
+            paint(id(ring_colour), "Pulse Fast", 0.6);
             return;
           }
 
@@ -1531,13 +1609,13 @@ script:
             // Listening effect, so the chosen animation shows from the wake word on.
             case ${voice_assist_waiting_for_command_phase_id}:
             case ${voice_assist_listening_for_command_phase_id}:
-              accent(id(listening_effect).current_option(), 0.8);
+              phase_paint(id(listening_colour), id(listening_effect).current_option(), 0.8);
               return;
             case ${voice_assist_thinking_phase_id}:
-              accent(id(thinking_effect).current_option(), 0.6);
+              phase_paint(id(thinking_colour), id(thinking_effect).current_option(), 0.6);
               return;
             case ${voice_assist_replying_phase_id}:
-              accent(id(replying_effect).current_option(), 0.6);
+              phase_paint(id(replying_colour), id(replying_effect).current_option(), 0.6);
               return;
             case ${voice_assist_error_phase_id}:
               set("Pulse Fast", 1.0, 0.0, 0.0);
@@ -1551,7 +1629,7 @@ script:
           // A timer is counting down. "Timer countdown on ring" turns this off,
           // so the ring stays dark (e.g. a nap timer in a dark room).
           if (timers_active && id(timer_countdown_ring).state) {
-            accent("Pulse Slow", 0.6);
+            paint(id(ring_colour), "Pulse Slow", 0.6);
             return;
           }
 
@@ -1778,7 +1856,7 @@ select:
 
   # Pick the ring animation for each voice-assistant phase, from HA, live.
   # The option strings must match effect names in the light's `effects:` block
-  # (plus "solid"). control_leds reads these; the phase colour stays fixed.
+  # (plus "solid"). control_leds reads these; the colour comes from the pickers.
   - platform: template
     name: "Listening effect"
     id: listening_effect

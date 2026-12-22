@@ -169,8 +169,8 @@ skill/
 ## Configuration
 
 Everything worth changing day to day is a Home Assistant entity, not a config
-edit: mic gain, LED brightness, the ring colour, the ring animation per
-assistant phase (Listening / Thinking / Replying effect), the wake word and its sensitivity,
+edit: mic gain, LED brightness, the ring colour and animation per
+assistant phase (Listening / Thinking / Replying colour and effect), the wake word and its sensitivity,
 night mode, wake sound, boot sound, microphone mute.
 
 What lives in `waveshare-va.yaml`:
@@ -252,6 +252,12 @@ and a ringing alarm. Only the colour is used; its on/off toggle and brightness
 do nothing (the ring level comes from **LED Ring Brightness**). Status colours
 stay fixed so they keep their meaning: red for an error or no Home Assistant
 connection, green for a volume change, a rainbow while booting.
+
+To tell the phases apart by colour, set **Listening colour**, **Thinking
+colour** or **Replying colour**. Each is off by default, which means the phase
+follows **Ring colour**. Picking a colour turns it on; turn it off to go back.
+The Rainbow, Fire, Random Twinkle and Fireworks effects keep colours of their
+own. Wipe is multicoloured until the phase has its own colour. A red or green phase can look like the error or volume signal.
 
 ### Speaker hiss while idle
 

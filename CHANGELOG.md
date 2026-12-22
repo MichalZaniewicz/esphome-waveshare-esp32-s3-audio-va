@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- **A separate ring colour per assistant phase.** New "Listening colour", "Thinking colour" and "Replying colour" pickers in Home Assistant. They are off by default, and a phase whose picker is off keeps following "Ring colour", so nothing changes until you pick a colour. Thanks to Armbrusts for the idea (#26).
+
 ## [1.4.0] - 2026-12-18
 
 Home Assistant can double-check the wake word, and replies can come out of
