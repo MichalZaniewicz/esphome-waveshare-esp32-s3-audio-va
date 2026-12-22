@@ -1,9 +1,11 @@
 # Changelog
 
-## [Unreleased]
+## [1.5.0] - 2026-12-22
+
+Each assistant phase can have its own ring colour.
 
 ### Added
-- **A separate ring colour per assistant phase.** New "Listening colour", "Thinking colour" and "Replying colour" pickers in Home Assistant. They are off by default, and a phase whose picker is off keeps following "Ring colour", so nothing changes until you pick a colour. Thanks to Armbrusts for the idea (#26).
+- **A separate ring colour per assistant phase.** New "Listening colour", "Thinking colour" and "Replying colour" pickers in Home Assistant. They are off by default, and a phase whose picker is off keeps following "Ring colour", so nothing changes until you pick a colour. "Wipe", normally multicoloured, fills and clears the ring in the phase's own colour once it has one. Thanks to Armbrusts for the idea (#26).
 
 ## [1.4.0] - 2026-12-18
 

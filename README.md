@@ -21,7 +21,7 @@ which silently removes any <img> placed inside it. -->
 
 ![Trailer: the voice assistant, the LED ring animations and the Home Assistant controls](docs/trailer.webp)
 
-> **Status: stable (v1.4.0).** Wake word, STT/TTS, echo cancellation, clean
+> **Status: stable (v1.5.0).** Wake word, STT/TTS, echo cancellation, clean
 > playback and the LED ring are confirmed on-device. Full docs are in the
 > [Wiki](https://github.com/MichalZaniewicz/esphome-waveshare-esp32-s3-audio-va/wiki);
 > the release history is in [CHANGELOG.md](CHANGELOG.md).
@@ -257,7 +257,8 @@ To tell the phases apart by colour, set **Listening colour**, **Thinking
 colour** or **Replying colour**. Each is off by default, which means the phase
 follows **Ring colour**. Picking a colour turns it on; turn it off to go back.
 The Rainbow, Fire, Random Twinkle and Fireworks effects keep colours of their
-own. Wipe is multicoloured until the phase has its own colour. A red or green phase can look like the error or volume signal.
+own. Wipe is multicoloured until the phase has its own colour. A red or green
+phase can look like the error or volume signal.
 
 ### Speaker hiss while idle
 
